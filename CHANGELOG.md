@@ -4,6 +4,8 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 
 - `pnpm dev` works without Docker or a `.env` file. It starts its own Postgres 18 in `.data/postgres`, applies the migrations, adds demo data, and prints the address. Copies of the project can run at the same time, because each gets its own database and the next free port. See [decision 010](docs/decisions/010-run-a-local-postgres-for-development.md).
