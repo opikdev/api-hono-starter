@@ -266,15 +266,6 @@ async function main() {
     return;
   }
 
-  const hasDatabase =
-    Boolean(process.env.TEST_DATABASE_URL) ||
-    spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0;
-  if (!options['skip-verify'] && !hasDatabase) {
-    fail(
-      "Docker isn't running, and pnpm verify needs Postgres for the tests. Start Docker, set TEST_DATABASE_URL to a Postgres 18 server, or pass --skip-verify and run pnpm verify later.",
-    );
-  }
-
   if (!options.yes && !json) {
     if (!process.stdin.isTTY) fail('Pass --yes to generate without a prompt.');
     const confirmed = await prompts.confirm({ message: 'Generate these files?' });

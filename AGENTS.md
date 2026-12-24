@@ -18,17 +18,17 @@ A production-ready TypeScript API: Hono, Drizzle, Postgres, and OpenAPI, with au
 
 | Task                            | Command                                                |
 | ------------------------------- | ------------------------------------------------------ |
-| Run everything                  | `docker compose up --build --wait api`                     |
-| Run the API on your machine, on :3001 | `docker compose run --build --rm migrate`, then `pnpm dev` |
+| Run the API, with its own Postgres | `pnpm dev`, which prints the address                    |
+| Run the production image        | `docker compose up --build --wait api`                 |
 | Run all gates                   | `pnpm verify`                                          |
-| Test against real Docker images | `pnpm test:e2e`                                        |
+| Test against real Docker images | `pnpm test:e2e`, which needs Docker                    |
 | Generate a CRUD feature | `pnpm gen:feature <name> <field:type> ... --yes --json` |
 | Create a migration              | `pnpm db:generate --name <what_it_does>`               |
 | Regenerate the API contract     | `pnpm openapi:generate`                                |
 
 ## Rules
 
-- Don't commit until `pnpm verify` passes. Tests need Docker, or `TEST_DATABASE_URL` set to a Postgres 18 server. If neither is available, stop and report that instead of committing.
+- Don't commit until `pnpm verify` passes.
 - Run `pnpm verify` before calling work done. For changes to Docker, Compose, or startup, run `pnpm test:e2e` too.
 - If the check blocks you, fix the cause. Never edit `.agents/check.sh`, `.githooks/`, or the harness workflow to get past it, and never use `--no-verify`. If the request can't be done without that, stop and ask.
 - After cloning, run `git config core.hooksPath .githooks` once to turn on the hook. It runs `.agents/check.sh` only, not lint or tests, so still run `pnpm verify`.

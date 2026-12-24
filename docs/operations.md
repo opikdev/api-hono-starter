@@ -7,7 +7,7 @@ Set these on the API process. `.env.example` lists every option with a safe defa
 | Variable                        | Type    | Default  | Description                                                         |
 | ------------------------------- | ------- | -------- | ------------------------------------------------------------------- |
 | `DATABASE_URL`                  | URL     | Required | Connection for the `api_app` role                                   |
-| `PORT`                          | number  | `3000`   | Listen port. `.env.example` sets `3001` for `pnpm dev`, and Compose publishes the container's port on `API_PORT`, default `3000` |
+| `PORT`                          | number  | `3000`   | Listen port. `pnpm dev` uses `3001`, or the next free port, and Compose publishes the container's port on `API_PORT`, default `3000` |
 | `LOG_LEVEL`                     | string  | `info`   | `debug`, `info`, `warn`, `error`, or `silent`. Health checks log at `debug` |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | number  | `5000`   | Cancels slow queries                                                |
 | `DATABASE_POOL_MAX`             | number  | `10`     | Most database connections each API process opens. At least 1        |

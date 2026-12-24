@@ -1,4 +1,5 @@
 .DS_Store
+.data
 .env
 coverage/
 node_modules

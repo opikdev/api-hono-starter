@@ -1,6 +1,5 @@
 schema: 1
 requires:
-  - name: docker
   - name: node
     version: 26.0.0
   - name: pnpm
@@ -53,7 +52,7 @@ setup:
   - pnpm openapi:generate
   - pnpm exec biome format --write .
 next:
-  - docker compose up --build --wait api
+  - pnpm dev
 check:
   - pnpm verify
   - pnpm test:e2e

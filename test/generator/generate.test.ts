@@ -72,21 +72,6 @@ describe('pnpm gen:feature', () => {
     expect(git('status', '--porcelain')).toBe('');
   });
 
-  it('stops before writing anything when no database is available', () => {
-    const result = spawnSync(
-      process.execPath,
-      ['scripts/gen-feature.ts', 'widgets', 'name:string', '--yes', '--json'],
-      {
-        cwd: repo,
-        encoding: 'utf8',
-        env: { ...process.env, PATH: repo, TEST_DATABASE_URL: '' },
-      },
-    );
-    expect(result.status).toBe(1);
-    expect(JSON.parse(result.stdout.trim()).error).toContain("Docker isn't running");
-    expect(git('status', '--porcelain')).toBe('');
-  });
-
   it('generates features that pass every gate', () => {
     const first = generate(
       'projects',
