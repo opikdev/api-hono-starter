@@ -4,6 +4,15 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `pnpm dev` works without Docker or a `.env` file. It starts its own Postgres 18 in `.data/postgres`, applies the migrations, adds demo data, and prints the address. Copies of the project can run at the same time, because each gets its own database and the next free port. See [decision 010](docs/decisions/010-run-a-local-postgres-for-development.md).
+
+### Changed
+
+- Tests start a temporary Postgres from the `embedded-postgres` package instead of a container, so `pnpm verify` and `pnpm gen:feature` no longer need Docker. `pnpm test:e2e` still does.
+- `.env.example` leaves out `DATABASE_URL` and `MIGRATION_DATABASE_URL`. An existing `.env` that sets them keeps using that server.
+
 ## [0.5.1] - 2026-12-24
 
 ### Added

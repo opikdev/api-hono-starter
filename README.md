@@ -20,18 +20,19 @@ A production-ready TypeScript API you can run with one command and customize wit
 
 ## Quick start
 
-You only need Docker:
+You need Node 26 or later and pnpm:
 
 ```sh
 git clone https://github.com/opikdev/api-hono-starter
 cd api-hono-starter
-docker compose up --build --wait api
+pnpm install
+pnpm dev
 ```
 
-The API is now at <http://localhost:3000>, with interactive docs at <http://localhost:3000/docs>. Log in with the fake seed user:
+`pnpm dev` starts its own Postgres in `.data/postgres`, applies the migrations, adds demo data, and restarts the API when you save a file. The API is now at <http://localhost:3001>, with interactive docs at <http://localhost:3001/docs>. If port 3001 is taken, it uses the next free one and prints the address. Log in with the fake seed user:
 
 ```sh
-curl -X POST localhost:3000/v1/sessions \
+curl -X POST localhost:3001/v1/sessions \
   -H 'Content-Type: application/json' \
   -d '{"email":"demo@example.com","password":"demo-password-123"}'
 ```
@@ -39,10 +40,10 @@ curl -X POST localhost:3000/v1/sessions \
 Send the returned token to list the seeded notes:
 
 ```sh
-curl localhost:3000/v1/notes -H 'Authorization: Bearer <YOUR_TOKEN>'
+curl localhost:3001/v1/notes -H 'Authorization: Bearer <YOUR_TOKEN>'
 ```
 
-If port 3000 or 5432 is taken, set `API_PORT` or `POSTGRES_PORT` before running Compose.
+To run the production image instead, with only Docker installed, run `docker compose up --build --wait api`. It serves on port 3000. If port 3000 or 5432 is taken, set `API_PORT` or `POSTGRES_PORT` first.
 
 ## Start your own project
 
@@ -56,27 +57,20 @@ Or select **Use this template** on GitHub. That copy keeps the name `api-hono-st
 
 ## Usage
 
-To work on the code, you need Node 26 or later and pnpm:
+`pnpm dev` needs no settings. To change one, copy `.env.example` to `.env`. To use your own Postgres 18 server, set `DATABASE_URL` and `MIGRATION_DATABASE_URL`, then run `pnpm db:migrate` yourself. To start over with an empty database, stop `pnpm dev` and delete `.data`.
 
-```sh
-pnpm install
-cp .env.example .env
-docker compose run --build --rm migrate
-pnpm dev
-```
-
-`pnpm dev` serves on <http://localhost:3001>, the `PORT` in `.env`, so it can run next to the Compose API on 3000.
+The first `pnpm install` downloads Postgres for your machine, about 120 MB on a Mac. It's a development dependency, so the Docker image doesn't include it.
 
 | Task                                                      | Command                 |
 | --------------------------------------------------------- | ----------------------- |
 | Run lint, types, migrations check, tests, and repo checks | `pnpm verify`           |
-| Test the real image end to end                            | `pnpm test:e2e`         |
+| Test the real image end to end, which needs Docker        | `pnpm test:e2e`         |
 | Generate a CRUD feature, with prompts | `pnpm gen:feature` |
 | Generate a CRUD feature in one line | `pnpm gen:feature projects name:string dueAt:datetime:optional` |
 | Create a migration after editing `src/db/schema.ts`       | `pnpm db:generate --name <what_it_does>` |
 | Update `openapi.json` after changing a route              | `pnpm openapi:generate` |
 
-Tests start their own Postgres, so Docker must be running. Without Docker, point them at a Postgres 18 server instead:
+Tests start their own temporary Postgres. To run them on another Postgres 18 server instead:
 
 ```sh
 TEST_DATABASE_URL=postgres://<SUPERUSER>@localhost:5432/postgres pnpm verify

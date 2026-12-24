@@ -43,7 +43,7 @@ Write modifiers in any order, such as `slug:string:unique` or `code:string:optio
 | `--keep` | Keeps the files if `pnpm verify` fails, instead of rolling back |
 | `--singular`, `--prefix` | Override the derived singular name and ID prefix |
 
-`pnpm verify` runs the tests against Postgres, so Docker must be running, or `TEST_DATABASE_URL` must be set. The generator checks this before writing anything.
+`pnpm verify` starts a temporary Postgres for the tests, so it needs no setup.
 
 The generator writes the table, store, routes, and tests, and mounts the router. It then creates the migration, updates `openapi.json`, and runs `pnpm verify`. If anything fails, it rolls every change back. Add business logic to the generated files afterward.
 
