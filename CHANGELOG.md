@@ -4,6 +4,8 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-24
+
 ### Fixed
 
 - Two copies of a project that start `pnpm dev` at the same moment no longer pick the same port.
