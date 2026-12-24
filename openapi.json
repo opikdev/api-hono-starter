@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "api-hono-starter",
-    "version": "0.5.1"
+    "version": "0.6.0"
   },
   "components": {
     "securitySchemes": {
