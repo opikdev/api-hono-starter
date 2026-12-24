@@ -51,7 +51,7 @@ A 429 describes only the policy that was exceeded, and `Retry-After` equals its 
 
 ## Deploy
 
-Pushing a `vX.Y.Z` tag runs the CI checks, then builds the image, scans it with Trivy, and publishes it to `ghcr.io` with an SBOM and a signed provenance attestation, only if everything passes. To cut a release, bump `version` in `package.json`, run `pnpm openapi:generate`, because the document's `info.version` comes from it, and move the changelog's Unreleased entries under the new version. Before you go live, work through [Go live](deploy.md): TLS, secrets, migrations, draining, and telemetry.
+Pushing a `vX.Y.Z` tag runs the CI checks, then builds the image, scans it with Trivy, and publishes it to `ghcr.io` with an SBOM and a signed provenance attestation, only if everything passes. Every Monday, the Security workflow scans the latest released image again. If it fails, update the base image and release a new version. To cut a release, bump `version` in `package.json`, run `pnpm openapi:generate`, because the document's `info.version` comes from it, and move the changelog's Unreleased entries under the new version. Before you go live, work through [Go live](deploy.md): TLS, secrets, migrations, draining, and telemetry.
 
 ## Change the schema safely
 
