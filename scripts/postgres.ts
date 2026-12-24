@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -13,6 +14,7 @@ const run = promisify(execFile);
 const owner = 'api_owner';
 const ownerPassword = 'api_owner_dev_password';
 const holderName = 'local-postgres-holder';
+const setupLockKey = 72_616_394_212;
 
 interface Binaries {
   initdb: string;
@@ -85,9 +87,9 @@ async function connect(url: string, name?: string): Promise<pg.Client> {
 }
 
 async function createCluster(dir: string, initdb: string) {
-  const draft = `${dir}.new`;
-  const passwordFile = `${dir}.password`;
-  await rm(draft, { recursive: true, force: true });
+  // Its own name, because another run may be creating the same folder.
+  const draft = `${dir}.${randomUUID()}`;
+  const passwordFile = `${draft}.password`;
   await mkdir(dirname(dir), { recursive: true });
   await writeFile(passwordFile, ownerPassword, { mode: 0o600 });
   try {
@@ -105,7 +107,12 @@ async function createCluster(dir: string, initdb: string) {
     await rm(passwordFile, { force: true });
   }
   // An interrupted initdb leaves only the draft, so a folder at `dir` is always complete.
-  await rename(draft, dir);
+  try {
+    await rename(draft, dir);
+  } catch (error) {
+    await rm(draft, { recursive: true, force: true });
+    if (!existsSync(dir)) throw error;
+  }
 }
 
 // A killed run can leave its server up. Its port is the fourth line of postmaster.pid.
@@ -145,6 +152,36 @@ async function startServer(dir: string, pgCtl: string, durable: boolean): Promis
   return port;
 }
 
+async function findOrStart(dir: string, pgCtl: string, durable: boolean): Promise<number> {
+  const running = await findRunning(dir);
+  if (running) return running;
+  try {
+    return await startServer(dir, pgCtl, durable);
+  } catch (error) {
+    // Another run may have started it first, so give that one time to answer.
+    for (let attempt = 0; attempt < 50 && existsSync(join(dir, 'postmaster.pid')); attempt += 1) {
+      const port = await findRunning(dir);
+      if (port) return port;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    throw error;
+  }
+}
+
+async function prepareDatabase(holder: pg.Client, ownerUrl: string) {
+  // One run at a time, because two can't create the same database or role.
+  await holder.query('select pg_advisory_lock($1)', [setupLockKey]);
+  const { rowCount } = await holder.query("select from pg_database where datname = 'api'");
+  if (!rowCount) await holder.query('create database api');
+  const setup = await connect(ownerUrl);
+  try {
+    await setup.query(await readFile('docker/postgres/init.sql', 'utf8'));
+  } finally {
+    await setup.end();
+  }
+  await holder.query('select pg_advisory_unlock($1)', [setupLockKey]);
+}
+
 export async function startPostgres(
   folder: string,
   { durable = true }: { durable?: boolean } = {},
@@ -152,31 +189,29 @@ export async function startPostgres(
   const dir = resolve(folder);
   const { initdb, pg_ctl: pgCtl } = await loadBinaries();
   if (!existsSync(dir)) await createCluster(dir, initdb);
-  const port = (await findRunning(dir)) ?? (await startServer(dir, pgCtl, durable));
+  const port = await findOrStart(dir, pgCtl, durable);
 
   // Stays connected, so another run in the same folder can tell the server is in use.
   const holder = await connect(connectionUrl(port, 'postgres'), holderName);
-  const { rowCount } = await holder.query("select from pg_database where datname = 'api'");
-  if (!rowCount) await holder.query('create database api');
+  const stop = async () => {
+    const { rowCount: others } = await holder.query(
+      'select from pg_stat_activity where application_name = $1 and pid <> pg_backend_pid()',
+      [holderName],
+    );
+    await holder.end();
+    if (!others) await run(pgCtl, ['stop', '-D', dir, '-m', 'fast', '-w']);
+  };
 
   const ownerUrl = connectionUrl(port, 'api');
-  const setup = await connect(ownerUrl);
   try {
-    await setup.query(await readFile('docker/postgres/init.sql', 'utf8'));
-  } finally {
-    await setup.end();
+    await prepareDatabase(holder, ownerUrl);
+  } catch (error) {
+    await stop();
+    throw error;
   }
-
   return {
     ownerUrl,
     appUrl: connectionUrl(port, 'api', 'api_app', 'api_app_dev_password'),
-    stop: async () => {
-      const { rowCount: others } = await holder.query(
-        'select from pg_stat_activity where application_name = $1 and pid <> pg_backend_pid()',
-        [holderName],
-      );
-      await holder.end();
-      if (!others) await run(pgCtl, ['stop', '-D', dir, '-m', 'fast', '-w']);
-    },
+    stop,
   };
 }

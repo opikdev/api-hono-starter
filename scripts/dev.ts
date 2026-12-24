@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { isPortFree, type LocalPostgres, startPostgres } from './postgres.ts';
 
 const defaultPort = 3001;
@@ -9,6 +12,7 @@ const shellPort = process.env.PORT;
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 let postgres: LocalPostgres | undefined;
+let claimedPort: number | undefined;
 let stopping = false;
 const children = new Set<ReturnType<typeof spawn>>();
 
@@ -42,10 +46,40 @@ async function announce(port: number, docs: boolean) {
   }
 }
 
+const claimFile = (port: number) => join(tmpdir(), `dev-port-${port}`);
+
+// Two copies that start together both see a free port before either one listens on it. The first to
+// create this file gets the port. A file left by a run that was killed names a process that's gone.
+async function claim(port: number): Promise<boolean> {
+  const file = claimFile(port);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await writeFile(file, String(process.pid), { flag: 'wx' });
+      claimedPort = port;
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      const owner = Number(await readFile(file, 'utf8').catch(() => ''));
+      if (!owner || isRunning(owner)) return false;
+      await rm(file, { force: true });
+    }
+  }
+  return false;
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 // A port set in the shell is a request, so a taken one is an error. Otherwise try the next one.
 async function choosePort(): Promise<number> {
   let port = Number(shellPort || process.env.PORT || defaultPort);
-  while (!(await isPortFree(port))) {
+  while (!((await isPortFree(port)) && (await claim(port)))) {
     if (shellPort) throw new Error(`Port ${port} is taken. Set PORT to a free one.`);
     port += 1;
   }
@@ -90,5 +124,6 @@ try {
   process.exitCode = 1;
 } finally {
   stopping = true;
+  if (claimedPort) await rm(claimFile(claimedPort), { force: true });
   await postgres?.stop();
 }

@@ -1,9 +1,10 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isPortFree, startPostgres } from '../../scripts/postgres.ts';
 
 async function query(url: string, sql: string) {
@@ -50,6 +51,29 @@ describe.skipIf(process.getuid?.() === 0)('local Postgres', () => {
     } finally {
       await third.stop();
     }
+  });
+
+  it('can be started by several runs at once in a new folder', async () => {
+    const dir = join(folder, 'together');
+    const runs = await Promise.all([1, 2, 3].map(() => startPostgres(dir, { durable: false })));
+    expect(new Set(runs.map(({ ownerUrl }) => ownerUrl)).size).toBe(1);
+    for (const { stop } of runs) await stop();
+    expect((await readdir(folder)).filter((name) => name.startsWith('together')).sort()).toEqual([
+      'together',
+      'together.log',
+    ]);
+  });
+
+  it('stops again when preparing the database fails', async () => {
+    const dir = join(folder, 'broken');
+    const query = vi.spyOn(pg.Client.prototype, 'query');
+    query.mockImplementationOnce(() => Promise.reject(new Error('setup failed')) as never);
+    try {
+      await expect(startPostgres(dir, { durable: false })).rejects.toThrow('setup failed');
+    } finally {
+      query.mockRestore();
+    }
+    expect(existsSync(join(dir, 'postmaster.pid'))).toBe(false);
   });
 });
 

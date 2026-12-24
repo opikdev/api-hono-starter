@@ -4,6 +4,12 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+
+- Two copies of a project that start `pnpm dev` at the same moment no longer pick the same port.
+- `pnpm dev` stops its Postgres and exits when preparing the database fails, instead of hanging.
+- Several runs can start the local Postgres in one folder at the same time.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
