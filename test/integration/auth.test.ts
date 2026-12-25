@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { sessions, users } from '../../src/db/schema.ts';
+import { notes, sessions, users } from '../../src/db/schema.ts';
 import { fromPublicId } from '../../src/platform/public-id.ts';
 import { call, db, expectProblem, password, signUp, testApp, uniqueEmail } from '../helpers.ts';
 
@@ -354,5 +354,81 @@ describe('cookie authentication', () => {
     const response = await call(app, 'GET', '/v1/users/me', { headers: { Cookie: cookie } });
     await expectProblem(response, 401, 'unauthorized');
     expectClearedCookie(response);
+  });
+});
+
+describe('account deletion', () => {
+  const remove = (token: string, body: unknown, options = {}) =>
+    call(app, 'DELETE', '/v1/users/me', { token, body, ...options });
+
+  it('deletes the user, their data, and every session', async () => {
+    const { email, token, userId } = await signUp(app);
+    const { cookie } = await logInWithCookie(email);
+    const created = await call(app, 'POST', '/v1/notes', { token, body: { title: 'Mine' } });
+    expect(created.status).toBe(201);
+
+    const response = await remove(token, { password });
+    expect(response.status).toBe(204);
+    expectClearedCookie(response);
+
+    await expectProblem(await call(app, 'GET', '/v1/users/me', { token }), 401, 'unauthorized');
+    const other = await call(app, 'GET', '/v1/users/me', { headers: { Cookie: cookie } });
+    await expectProblem(other, 401, 'unauthorized');
+    const login = await call(app, 'POST', '/v1/sessions', { body: { email, password } });
+    await expectProblem(login, 401, 'invalid-credentials');
+    const id = fromPublicId('usr', userId) as string;
+    expect(await db.select().from(users).where(eq(users.id, id))).toEqual([]);
+    expect(await db.select().from(notes).where(eq(notes.userId, id))).toEqual([]);
+  });
+
+  it('leaves other people alone, and frees the email', async () => {
+    const other = await signUp(app);
+    const { email, token } = await signUp(app);
+    expect((await remove(token, { password })).status).toBe(204);
+    expect((await call(app, 'GET', '/v1/users/me', { token: other.token })).status).toBe(200);
+    const again = await call(app, 'POST', '/v1/users', { body: { email, password } });
+    expect(again.status).toBe(201);
+  });
+
+  it('keeps the account when the password is wrong, however short', async () => {
+    const { token } = await signUp(app);
+    for (const wrong of ['wrong-horse-battery', 'x']) {
+      await expectProblem(await remove(token, { password: wrong }), 403, 'wrong-password');
+    }
+    expect((await call(app, 'GET', '/v1/users/me', { token })).status).toBe(200);
+  });
+
+  it.each([
+    ['no body', undefined],
+    ['no password', {}],
+    ['an unknown field', { password, reason: 'none' }],
+  ])('rejects %s and keeps the account', async (_label, body) => {
+    const { token } = await signUp(app);
+    await expectProblem(await remove(token, body), 400, 'validation-failed');
+    expect((await call(app, 'GET', '/v1/users/me', { token })).status).toBe(200);
+  });
+
+  it('needs a session', async () => {
+    const response = await call(app, 'DELETE', '/v1/users/me', { body: { password } });
+    await expectProblem(response, 401, 'unauthorized');
+  });
+
+  it('blocks a cookie request from another site', async () => {
+    const { email, token } = await signUp(app);
+    const { cookie } = await logInWithCookie(email);
+    const response = await call(app, 'DELETE', '/v1/users/me', {
+      body: { password },
+      headers: { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' },
+    });
+    await expectProblem(response, 403, 'forbidden');
+    expect((await call(app, 'GET', '/v1/users/me', { token })).status).toBe(200);
+  });
+
+  it('answers two requests at once without a server error', async () => {
+    const { token } = await signUp(app);
+    const responses = await Promise.all([remove(token, { password }), remove(token, { password })]);
+    const statuses = responses.map(({ status }) => status);
+    expect(statuses).toContain(204);
+    expect(statuses.every((status) => status === 204 || status === 401)).toBe(true);
   });
 });

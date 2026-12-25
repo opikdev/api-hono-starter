@@ -114,7 +114,7 @@ interface LoginFailureLimitOptions {
 }
 
 /**
- * Counts failed logins per email, whether or not the account exists. Each attempt counts up
+ * Counts wrong passwords per email, whether or not the account exists. Each attempt counts up
  * front, so concurrent guesses can't overshoot, and a success takes its count back.
  */
 export function loginFailureLimit({ db, limit, windowSeconds }: LoginFailureLimitOptions) {
@@ -127,7 +127,7 @@ export function loginFailureLimit({ db, limit, windowSeconds }: LoginFailureLimi
       ? rateLimited(
           [...(c.get('rateLimits') ?? []), state],
           state,
-          `Too many failed logins for this account. Retry in ${state.resetSeconds} seconds.`,
+          `Too many wrong passwords for this account. Retry in ${state.resetSeconds} seconds.`,
         )
       : null;
     const succeeded = async () => {

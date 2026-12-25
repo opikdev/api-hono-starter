@@ -4,6 +4,15 @@ All notable changes to this repo are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `DELETE /v1/users/me`, which deletes the account and all its data after checking the password. The App Store and Google Play require it for apps with accounts. A wrong password returns 403 `wrong-password` and counts toward `LOGIN_FAILURE_LIMIT`. See [ADR 011](docs/decisions/011-delete-accounts-at-once.md).
+- A test that fails when a foreign key to `users` would stop someone from deleting their account.
+
+### Changed
+
+- The 429 for `LOGIN_FAILURE_LIMIT` says "Too many wrong passwords" instead of "Too many failed logins".
+
 ## [0.6.1] - 2026-12-24
 
 ### Fixed

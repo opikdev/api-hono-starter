@@ -5,6 +5,7 @@ export const problemCatalog = {
   'invalid-credentials': { status: 401, title: 'Invalid credentials' },
   unauthorized: { status: 401, title: 'Authentication required' },
   forbidden: { status: 403, title: 'Forbidden' },
+  'wrong-password': { status: 403, title: 'Wrong password' },
   'not-found': { status: 404, title: 'Resource not found' },
   conflict: { status: 409, title: 'Conflict' },
   'email-taken': { status: 409, title: 'Email already registered' },
