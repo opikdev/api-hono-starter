@@ -90,6 +90,8 @@ export const projectMembers = pgTable(
 );
 ```
 
+Say what happens to a row when its user is deleted, on every foreign key to `users`: `cascade` deletes it, and `set null` keeps it without the user. Otherwise people can't delete their account, and a schema test fails.
+
 The unique constraint also indexes `project_id`, and `idx_project_members_user_id` covers the other foreign key, which the schema tests also require. A duplicate pair that reaches the database returns 409 `conflict`.
 
 ## Remove the notes feature

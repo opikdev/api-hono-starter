@@ -190,6 +190,16 @@ describe('failed logins per account', () => {
     }
   });
 
+  it('shares its guesses with account deletion', async () => {
+    const { email, token } = await signUp(testApp());
+    const remove = (guess: string) =>
+      call(app, 'DELETE', '/v1/users/me', { token, body: { password: guess } });
+    await expectProblem(await remove('wrong-horse-battery'), 403, 'wrong-password');
+    await login(app, uniqueIp(), email, 'wrong-horse-battery');
+    await expectProblem(await remove(password), 429, 'rate-limited');
+    await expectProblem(await login(app, uniqueIp(), email), 429, 'rate-limited');
+  });
+
   it('keeps accounts separate', async () => {
     const first = uniqueEmail();
     for (let attempt = 0; attempt < 3; attempt += 1) await login(app, uniqueIp(), first);

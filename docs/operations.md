@@ -16,8 +16,8 @@ Set these on the API process. `.env.example` lists every option with a safe defa
 | `DOCS_ENABLED`                  | boolean | `false`  | Serves `/docs` and `/openapi.json`. Off, both return 404            |
 | `SESSION_TTL_HOURS`             | number  | `168`    | Session lifetime. At most 9600, the 400 days a browser keeps a cookie |
 | `RATE_LIMIT_PER_MINUTE`         | number  | `300`    | Per client, across `/v1`                                            |
-| `AUTH_RATE_LIMIT_PER_MINUTE`    | number  | `10`     | Per client, on registration and login                               |
-| `LOGIN_FAILURE_LIMIT`           | number  | `5`      | Failed logins per email in each window, whether or not the account exists |
+| `AUTH_RATE_LIMIT_PER_MINUTE`    | number  | `10`     | Per client, on registration, login, and account deletion                               |
+| `LOGIN_FAILURE_LIMIT`           | number  | `5`      | Wrong passwords per email in each window, whether or not the account exists |
 | `LOGIN_FAILURE_WINDOW_SECONDS`  | number  | `900`    | Window for `LOGIN_FAILURE_LIMIT`                                    |
 | `SHUTDOWN_DRAIN_SECONDS`        | number  | `5`      | How long `/readyz` returns 503 before the server stops accepting connections. `0` skips the drain |
 | `SHUTDOWN_TIMEOUT_SECONDS`      | number  | `30`     | How long requests in flight get to finish. At least `DATABASE_STATEMENT_TIMEOUT_MS` |
@@ -35,8 +35,8 @@ Never set it higher than the number of proxies you run, because clients can writ
 | Policy | Counts | Limit |
 |---|---|---|
 | `global` | Every `/v1` request, per client network | `RATE_LIMIT_PER_MINUTE` per minute |
-| `auth` | Registration and login, per client network | `AUTH_RATE_LIMIT_PER_MINUTE` per minute |
-| `login` | Failed logins, per email | `LOGIN_FAILURE_LIMIT` per `LOGIN_FAILURE_WINDOW_SECONDS` |
+| `auth` | Registration, login, and account deletion, per client network | `AUTH_RATE_LIMIT_PER_MINUTE` per minute |
+| `login` | Wrong passwords at login or account deletion, per email | `LOGIN_FAILURE_LIMIT` per `LOGIN_FAILURE_WINDOW_SECONDS` |
 
 A client network is an IPv4 address, or the /64 prefix of an IPv6 address, because one subscriber usually gets a whole /64. An IPv4-mapped IPv6 address counts as its IPv4 address. Counters live in Postgres, so they hold across instances. See [ADR 007](decisions/007-key-rate-limits-by-network-and-account.md).
 

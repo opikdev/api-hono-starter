@@ -43,5 +43,6 @@ const me = await fetch('/api/v1/users/me');
 - The login response sets `__Host-session` with `HttpOnly`, `Secure`, and `SameSite=Strict`, and its body has only `expiresAt`.
 - The browser sends the cookie with every same-origin request. A request with an `Authorization` header ignores it.
 - `DELETE /v1/sessions/current` revokes the session and clears the cookie. A 401 for an invalid or expired cookie clears it too.
+- `DELETE /v1/users/me` with `{ "password": "..." }` deletes the account and clears the cookie. It has a body, which some proxies drop from a `DELETE`, so try it through yours.
 - Browsers treat `http://localhost` as secure, so the cookie works in local development in Chrome and Firefox. Other hosts need HTTPS.
 - A request that changes data from another site gets 403 `forbidden`, however it authenticates. To let another origin send them with a bearer token, add it to `CORS_ORIGINS`.

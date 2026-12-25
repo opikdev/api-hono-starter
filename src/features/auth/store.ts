@@ -25,6 +25,11 @@ export async function updatePasswordHash(db: Db, userId: string, passwordHash: s
   await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
 }
 
+/** Deletes a user with everything they own, because every table that points at `users` cascades. */
+export async function deleteUser(db: Db, userId: string) {
+  await db.delete(users).where(eq(users.id, userId));
+}
+
 export async function createSession(db: Db, userId: string, ttlHours: number) {
   const token = randomBytes(32).toString('base64url');
   const [session] = await db

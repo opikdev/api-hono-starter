@@ -153,6 +153,14 @@ describe('migrations', () => {
     expect(rows.map((row) => row.conname)).toEqual([]);
   });
 
+  it('lets every user be deleted', async () => {
+    // 'a' and 'r' mean NO ACTION and RESTRICT, which make Postgres refuse to delete the user.
+    const { rows } = await owner.execute<{ conname: string }>(
+      sql`select conname from pg_constraint where contype = 'f' and confrelid = 'public.users'::regclass and confdeltype in ('a', 'r')`,
+    );
+    expect(rows.map((row) => row.conname)).toEqual([]);
+  });
+
   it('gives every table an id and timestamps', async () => {
     const { rows } = await owner.execute<{ table_name: string; column_name: string }>(
       sql`select c.table_name, c.column_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name) where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.column_name in ('id', 'created_at', 'updated_at')`,
